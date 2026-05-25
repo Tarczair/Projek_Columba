@@ -91,6 +91,8 @@ exports.createCommunity = async (req, res) => {
 
     const rules = rulesJson ? JSON.parse(rulesJson) : [];
 
+    const cleanedName = name ? name.trim() : "";
+
     let avatarUrl = null;
     if (req.file) {
       avatarUrl = `http://localhost:5000/uploads/${req.file.filename}`;
@@ -102,7 +104,7 @@ exports.createCommunity = async (req, res) => {
       `INSERT INTO communities (name, description, avatar_url, owner_id) 
    VALUES ($1, $2, $3, $4::uuid) 
    RETURNING id`,
-      [name, description, avatarUrl, userId],
+      [cleanedName, description, avatarUrl, userId],
     );
 
     const communityId = communityResult.rows[0].id;
@@ -280,6 +282,35 @@ exports.getCommunityDetails = async (req, res) => {
       [name],
     );
 
+    const friendships = await prisma.friendships.findMany({
+      where: {
+        status: "accepted",
+        OR: [{ user_id_1: userId }, { user_id_2: userId }],
+      },
+      include: {
+        users_friendships_user_id_1Tousers: {
+          select: { id: true, username: true, avatar_url: true },
+        },
+        users_friendships_user_id_2Tousers: {
+          select: { id: true, username: true, avatar_url: true },
+        },
+      },
+    });
+
+    const commsQuery = await pool.query(
+      `SELECT c.id, c.name, c.avatar_url as avatar 
+       FROM communities c 
+       JOIN community_members cm ON c.id = cm.community_id 
+       WHERE cm.user_id = $1
+         AND NOT EXISTS (
+           SELECT 1 FROM users_banned ub 
+           WHERE ub.community_id = c.id AND ub.user_id = $1 
+             AND ub.is_active = true 
+             AND (ub.expires_at IS NULL OR ub.expires_at > NOW())
+         )`,
+      [userId],
+    );
+
     if (communityRes.rows.length === 0) {
       return res.status(404).json({ error: "Brak społeczności" });
     }
@@ -392,6 +423,8 @@ exports.getCommunityDetails = async (req, res) => {
       nextCursor: nextCursor,
       rules: rulesRes.rows,
       currentUserRole: currentUserRole,
+      communities: commsQuery.rows,
+      friends: friendships,
     });
   } catch (err) {
     console.error("Błąd w get community:", err);
@@ -700,9 +733,24 @@ exports.deleteCommunity = async (req, res) => {
   try {
     const { name } = req.params;
     const userId = req.user.userId;
+    const cleanedName = name ? name.trim() : "";
 
-    const community = await prisma.communities.findFirst({ where: { name } });
-    if (!community || community.owner_id !== userId) {
+    const community = await prisma.communities.findFirst({
+      where: {
+        name: {
+          equals: cleanedName,
+          mode: "insensitive",
+        },
+      },
+    });
+
+    if (!community) {
+      return res
+        .status(404)
+        .json({ error: "Nie znaleziono społeczności o takiej nazwie" });
+    }
+
+    if (community.owner_id !== userId) {
       return res.status(403).json({ error: "Brak uprawnień do usunięcia" });
     }
 

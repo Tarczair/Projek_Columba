@@ -11,6 +11,14 @@
   color: var(--color-text);
 }
 
+.link {
+  color: var(--color-text);
+  cursor: pointer;
+  align-content: center;
+  justify-content: center;
+  flex: 1;
+}
+
 .button {
   background-color: transparent;
   border: none;
@@ -41,6 +49,7 @@
 .list > * {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   margin: 10px;
   font-size: larger;
 }

@@ -1,5 +1,4 @@
 import styles from "./Header.module.css";
-import logo from "../../../public/img/golab.png";
 import ReorderIcon from "@mui/icons-material/Reorder";
 import LoginIcon from "@mui/icons-material/Login";
 import LogoutIcon from "@mui/icons-material/Logout";
@@ -12,6 +11,7 @@ import Search from "../search/GlobalSearch";
 import { authEmitter } from "../services/authEmitter"; //emiter który będzie przekazywać informacje o zmianie stanu logowania.
 
 export function Header() {
+  const logo = "/img/golab.png";
   const [isMenuOpen, setMenuOpen] = useState(false);
   const [menuVersion, setMenuVersion] = useState(0);
 

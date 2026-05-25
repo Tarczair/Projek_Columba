@@ -379,3 +379,142 @@ exports.deletePost = async (req, res) => {
     res.status(500).json({ error: "Błąd serwera podczas usuwania posta" });
   }
 };
+
+exports.addComment = async (req, res) => {
+  const { postId } = req.params;
+  const { parentId, comment } = req.body;
+  const userId = req.user.userId;
+
+  console.log("=== addComment DEBUG ===");
+  console.log("postId:", postId, typeof postId);
+  console.log("userId:", userId, typeof userId);
+  console.log("parentId:", parentId, typeof parentId);
+  console.log("comment:", comment);
+  console.log("req.user:", req.user);
+  console.log("URL:", req.originalUrl); // ← dodaj tę linię
+  console.log("params:", req.params);
+  console.log("=======================");
+  const safeParentId =
+    parentId && parentId !== "undefined" && parentId !== "null"
+      ? parentId
+      : null;
+
+  if (!comment || !postId) {
+    return res
+      .status(400)
+      .json({ error: "Identyfikator posta i treść komentarza są wymagane." });
+  }
+
+  try {
+    const newComment = await prisma.$transaction(async (tx) => {
+      const created = await tx.comments.create({
+        data: {
+          post_id: postId,
+          parent_id: safeParentId || null,
+          user_id: userId,
+          comment: comment,
+        },
+        select: {
+          id: true,
+          comment: true,
+          parent_id: true,
+          post_id: true,
+          created_at: true,
+        },
+      });
+
+      if (safeParentId) {
+        await tx.comments.update({
+          where: { id: safeParentId },
+          data: { replies_count: { increment: 1 } },
+        });
+      }
+
+      await tx.posts.update({
+        where: { id: postId },
+        data: { comments_count: { increment: 1 } },
+      });
+
+      return created;
+    });
+
+    res.status(201).json({ success: true, data: newComment });
+  } catch (err) {
+    console.error("Błąd podczas dodawania komentarza (Prisma):", err);
+    res.status(500).json({ error: "Nie udało się dodać komentarza." });
+  }
+};
+
+exports.getPostComments = async (req, res) => {
+  const { postId } = req.params;
+
+  const authHeader = req.headers["authorization"];
+  const token = authHeader && authHeader.split(" ")[1];
+  let userId = null;
+
+  if (token) {
+    try {
+      const decoded = jwt.verify(token, JWT_SECRET);
+      userId = decoded.userId;
+    } catch (e) {}
+  }
+
+  try {
+    const result = await pool.query(
+      `SELECT c.id, c.parent_id, c.comment, c.post_id, c.upvotes_count,
+              c.replies_count, c.created_at, u.username AS author_name, u.avatar_url AS author_avatar,
+              COALESCE(cv.value, 0) AS user_vote_value 
+       FROM comments c
+       JOIN users u ON c.user_id = u.id 
+       LEFT JOIN comment_votes cv ON cv.comment_id = c.id AND cv.user_id = $2 
+       WHERE c.post_id = $1 AND c.deleted_at IS NULL 
+       ORDER BY c.created_at ASC;`,
+      [postId, userId],
+    );
+
+    res.json({ data: result.rows });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Błąd ładowania komentarzy" });
+  }
+};
+
+exports.voteComment = async (req, res) => {
+  const { commentId } = req.params;
+  const { value } = req.body;
+  const userId = req.user.userId;
+
+  try {
+    const oldVote = await prisma.comment_votes.findUnique({
+      where: { user_id_comment_id: { user_id: userId, comment_id: commentId } },
+    });
+    const oldValue = oldVote ? oldVote.value : 0;
+
+    if (value === 0) {
+      await prisma.comment_votes.deleteMany({
+        where: { user_id: userId, comment_id: commentId },
+      });
+    } else {
+      await prisma.comment_votes.upsert({
+        where: {
+          user_id_comment_id: { user_id: userId, comment_id: commentId },
+        },
+        update: { value },
+        create: { user_id: userId, comment_id: commentId, value },
+      });
+    }
+
+    const diff = value - oldValue;
+    if (diff !== 0) {
+      await prisma.comments.update({
+        where: { id: commentId },
+        data: { upvotes_count: { increment: diff } },
+      });
+    }
+
+    res.status(200).json({ message: "Głos zapisany", currentVote: value });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Błąd bazy danych przy głosowaniu" });
+  }
+};

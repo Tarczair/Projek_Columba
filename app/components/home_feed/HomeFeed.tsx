@@ -1,8 +1,5 @@
 import styles from "./HomeFeed.module.css";
-import pepe from "../../../public/img/pepe_placeholder.png";
-import SettingsIcon from "@mui/icons-material/Settings";
 import PersonAddIcon from "@mui/icons-material/PersonAdd";
-import VisibilityIcon from "@mui/icons-material/Visibility";
 import { Post } from "../post_area/posts/Post";
 import { Link } from "react-router";
 import { useState, useEffect } from "react";
@@ -13,6 +10,8 @@ export default function HomeFeed() {
   const [feedData, setFeedData] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+
+  console.log("HomeFeed RENDER");
 
   useEffect(() => {
     const updateAuth = () => {
@@ -31,22 +30,16 @@ export default function HomeFeed() {
     const fetchFeed = async () => {
       try {
         const token = authEmitter.getToken();
-        const headers: Record<string, string> = token
-          ? { Authorization: `Bearer ${token}` }
-          : {};
-        const res = await fetch("http://localhost:5000/api/homefeed", {
-          headers,
-        });
+        const res = await fetch("http://localhost:5000/api/homefeed");
         const json = await res.json();
         setFeedData(json.data || []);
         setNextCursor(json.nextCursor);
       } catch (err) {
-        console.error("Błąd pobierania HomeFeed", err);
+        console.error("fetchFeed ERROR", err);
       } finally {
         setIsLoading(false);
       }
     };
-
     fetchFeed();
   }, []);
 

@@ -1,7 +1,6 @@
 import GavelIcon from "@mui/icons-material/Gavel";
 import styles from "./Admin_panel.module.css";
 import React, { useState, useEffect } from "react";
-import { useParams } from "react-router";
 import Search from "../search/Search";
 import DeleteIcon from "@mui/icons-material/Delete";
 import CheckIcon from "@mui/icons-material/Check";
@@ -9,6 +8,7 @@ import PersonAddIcon from "@mui/icons-material/PersonAdd";
 import { authEmitter } from "../services/authEmitter";
 import type { UserRole } from "../post_area/PostArea";
 import RemoveCircleIcon from "@mui/icons-material/RemoveCircle";
+import { Link, useParams } from "react-router";
 
 interface Report {
   id: string;
@@ -28,6 +28,7 @@ export default function Moderator_panel({ role }: ModeratorPanelProps) {
   const [users, setUsers] = useState<any[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [userSearch, setUserSearch] = useState("");
+  const [communityName, setCommunityName] = useState("Ładowanie...");
 
   const [modModal, setModModal] = useState<{
     isOpen: boolean;
@@ -38,6 +39,26 @@ export default function Moderator_panel({ role }: ModeratorPanelProps) {
     can_ban_users: false,
     can_manage_mods: false,
   });
+
+  const fetchCommunityName = async () => {
+    const token = localStorage.getItem("token");
+    if (!communityId) return;
+    try {
+      const res = await fetch(
+        `http://localhost:5000/api/communities-by-id/${communityId}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+      if (!res.ok) throw new Error("Błąd pobierania nazwy społeczności");
+      const data = await res.json();
+
+      setCommunityName(data.name || "Nazwa niedostępna");
+    } catch (err) {
+      console.error(err);
+      setCommunityName("Błąd ładowania");
+    }
+  };
 
   const fetchMembers = async () => {
     const token = localStorage.getItem("token");
@@ -101,6 +122,7 @@ export default function Moderator_panel({ role }: ModeratorPanelProps) {
     if (communityId) {
       fetchMembers();
       fetchReports();
+      fetchCommunityName();
     }
   }, [communityId]);
 
@@ -358,7 +380,14 @@ export default function Moderator_panel({ role }: ModeratorPanelProps) {
                   {reports.map((report) => (
                     <tr key={report.id}>
                       <td>{report.reporter}</td>
-                      <td>{report.postTitle}</td>
+                      <td>
+                        <Link
+                          to={`/c/${communityName}?highlight=${report.post_id}`}
+                          className={styles.link}
+                        >
+                          {report.postTitle || "Zobacz post"}
+                        </Link>
+                      </td>
                       <td>{report.rule}</td>
                       <td>
                         <div className={styles.actionsCell}>

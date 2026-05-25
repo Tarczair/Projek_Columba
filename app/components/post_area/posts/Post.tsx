@@ -1,5 +1,4 @@
 import styles from "./Post.module.css";
-import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import CommentIcon from "@mui/icons-material/Comment";
@@ -46,6 +45,7 @@ export function Post({
   const [showComments, setShowComments] = useState(false);
   const [currentUpvotes, setCurrentUpvotes] = useState(upvotes);
   const [userVote, setUserVote] = useState(userVoteValue);
+  const [commentCount, setCommentCount] = useState(comments);
 
   // === NOWE STANY DLA ZGŁOSZEŃ ===
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
@@ -55,6 +55,21 @@ export function Post({
   const toggleComments = () => {
     setShowComments(!showComments);
   };
+
+  useEffect(() => {
+    if (!postId) return;
+
+    const handleNewComment = ({ postId: incomingId }: any) => {
+      if (String(incomingId) === String(postId)) {
+        setCommentCount((prev) => prev + 1);
+      }
+    };
+
+    authEmitter.subscribe("newComment", handleNewComment);
+    return () => {
+      authEmitter.unsubscribe("newComment", handleNewComment);
+    };
+  }, [postId]);
 
   const handleVote = async (value: number) => {
     const token = localStorage.getItem("token");
@@ -163,9 +178,6 @@ export function Post({
           <h2 className={styles.text}>{userName}</h2>
           <h3 className={styles.text}>{createdAt}</h3>
         </div>
-        <button className={styles.postOptions}>
-          <MoreHorizIcon />
-        </button>
       </div>
 
       {!isRemoved ? (
@@ -208,7 +220,7 @@ export function Post({
         </div>
 
         <button className={styles.button} onClick={toggleComments}>
-          {comments} <CommentIcon className={styles.icons} />
+          {commentCount} <CommentIcon className={styles.icons} />
         </button>
 
         <button
@@ -219,7 +231,7 @@ export function Post({
         </button>
       </div>
 
-      {showComments && <Comments />}
+      {showComments && <Comments postId={postId} />}
 
       {/* === NOWY MODAL ZGŁOSZEŃ (W STYLU ADMIN PANELU) === */}
       {isReportModalOpen && (

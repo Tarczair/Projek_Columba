@@ -1,8 +1,9 @@
 import styles from "./Sidebar.module.css";
 import { useState } from "react";
-import avatarPath from "../../../../public/img/pepe_placeholder.png";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
+import { Link } from "react-router";
+import { authEmitter } from "../../services/authEmitter";
 
 interface Rule {
   rule_title: string;
@@ -15,6 +16,8 @@ interface SidebarProps {
   createdAt?: string;
   rules?: Rule[];
   tags?: string[];
+  communities?: any[];
+  friends?: any[];
 }
 
 export function Sidebar({
@@ -23,7 +26,10 @@ export function Sidebar({
   createdAt,
   rules = [],
   tags = [],
+  communities = [],
+  friends = [],
 }: SidebarProps) {
+  const avatarPath = "/img/pepe_placeholder.png";
   const [isRules, setIsRules] = useState(false);
   const toogleRules = () => setIsRules(!isRules);
 
@@ -37,23 +43,16 @@ export function Sidebar({
     ? new Date(createdAt).toLocaleDateString("pl-PL")
     : "Nieznana";
 
-  const communities = [
-    "Społeczność 1",
-    "Społeczność 2",
-    "Społeczność 3",
-    "Społeczność 4",
-    "Społeczność 5",
-    "Społeczność 6",
-  ];
+  const currentUser = authEmitter.getUser();
+  const currentUserId = currentUser?.id;
 
-  const contacts = [
-    "Użytkownik 1",
-    "Użytkownik 2",
-    "Użytkownik 3",
-    "Użytkownik 4",
-    "Użytkownik 5",
-    "Użytkownik 6",
-  ];
+  const actualFriends = friends
+    .map((f) => {
+      return f.user_id_1 === currentUserId
+        ? f.users_friendships_user_id_2Tousers
+        : f.users_friendships_user_id_1Tousers;
+    })
+    .filter(Boolean);
 
   return (
     <div className={styles.sidebar}>
@@ -108,9 +107,15 @@ export function Sidebar({
           {communities
             .slice(0, isCommunities ? communities.length : 3)
             .map((community, index) => (
-              <li key={index}>
-                <img className={styles.avatar} src={avatarPath} alt="avatar" />{" "}
-                {community}
+              <li key={index} className={styles.list}>
+                <Link to={`/c/${community.name}`} className={styles.link}>
+                  <img
+                    className={styles.avatar}
+                    src={community.avatar || avatarPath}
+                    alt="avatar"
+                  />{" "}
+                  {community.name}
+                </Link>
               </li>
             ))}
         </ul>
@@ -127,12 +132,26 @@ export function Sidebar({
       <div className={styles.newSection}>
         <h3 className={styles.text}>TWOJE KONTAKTY</h3>
         <ul className={styles.list}>
-          {contacts
-            .slice(0, isContact ? contacts.length : 3)
-            .map((contact, index) => (
-              <li key={index}>
-                <img className={styles.avatar} src={avatarPath} alt="avatar" />{" "}
-                {contact}
+          {actualFriends
+            .slice(0, isContact ? actualFriends.length : 3)
+            .map((friend, index) => (
+              <li key={index} className={styles.list}>
+                <Link
+                  to={`/dm?userId=${friend.id}`}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    textDecoration: "none",
+                    color: "inherit",
+                  }}
+                >
+                  <img
+                    className={styles.avatar}
+                    src={friend.avatar_url || avatarPath}
+                    alt="avatar"
+                  />{" "}
+                  {friend.username}
+                </Link>
               </li>
             ))}
         </ul>

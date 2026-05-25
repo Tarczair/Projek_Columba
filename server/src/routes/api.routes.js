@@ -89,19 +89,6 @@ router.post(
 router.post("/posts/:postId/vote", verifyToken, lazy(POST, "vote"));
 router.delete("/posts/:postId", verifyToken, lazy(POST, "deletePost"));
 
-router.post(
-  "/posts/:postId/comments",
-  verifyToken,
-  lazy(POST, "createComment"),
-);
-router.get("/posts/:postId/comments", lazy(POST, "getComments"));
-router.post(
-  "/comments/:commentId/vote",
-  verifyToken,
-  lazy(POST, "voteComment"),
-);
-router.delete("/comments/:commentId", verifyToken, lazy(POST, "deleteComment"));
-
 router.get("/communities-by-id/:communityId", lazy(COMM, "getCommunityById"));
 router.put(
   "/communities-by-id/:communityId",
@@ -180,5 +167,13 @@ router.put(
   lazy(COMM, "updateCommunity"),
 );
 router.delete("/communities/:name", verifyToken, lazy(COMM, "deleteCommunity"));
+
+router.get("/posts/:postId/comments", lazy(POST, "getPostComments"));
+router.post(
+  "/posts/comments/:commentId/vote",
+  verifyToken,
+  lazy(POST, "voteComment"),
+);
+router.post("/posts/:postId/comments", verifyToken, lazy(POST, "addComment"));
 
 module.exports = router;

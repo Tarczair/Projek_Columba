@@ -541,7 +541,10 @@ export default function Admin_panel({ role }: AdminPanelProps) {
               <tr key={report.id}>
                 <td>{report.reporter}</td>
                 <td>
-                  <Link to={`/c/${communityName}?highlight=${report.post_id}`}>
+                  <Link
+                    to={`/c/${communityName}?highlight=${report.post_id}`}
+                    className={styles.link}
+                  >
                     {report.postTitle || "Zobacz post"}
                   </Link>
                 </td>

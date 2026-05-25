@@ -7,13 +7,14 @@ import SendIcon from "@mui/icons-material/Send";
 import { useState, useEffect, useRef } from "react";
 import io, { Socket } from "socket.io-client";
 import { authEmitter } from "../services/authEmitter";
+import { useSearchParams } from "react-router";
 
 interface Media {
   url: string;
   type: string;
 }
 
-interface Friend {
+export interface Friend {
   id: string;
   username: string;
   friendship_id?: string;
@@ -34,6 +35,8 @@ interface Message {
 }
 
 export function Messanges() {
+  const [searchParams] = useSearchParams();
+  const targetUserId = searchParams.get("userId");
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [friends, setFriends] = useState<Friend[]>([]);
   const [activeConversation, setActiveConversation] = useState<Friend | null>(
@@ -61,7 +64,10 @@ export function Messanges() {
     setSocket(newSocket);
 
     newSocket.on("connect", () => {
-      if (currentUserId) newSocket.emit("join_personal_room", currentUserId);
+      if (currentUserId) {
+        newSocket.emit("join_personal_room", currentUserId);
+        newSocket.emit("registerUser", currentUserId);
+      }
     });
 
     newSocket.on("receiveMessage", (message: Message) => {
@@ -113,6 +119,27 @@ export function Messanges() {
       });
     });
 
+    newSocket.on("newFriendRequest", (invite: Friend) => {
+      setInvites((prev) => {
+        if (prev.some((i) => i.friendship_id === invite.friendship_id))
+          return prev;
+        return [...prev, invite];
+      });
+    });
+
+    newSocket.on(
+      "friendRequestUpdate",
+      (data: { fromUserId: string; status: string; user: Friend }) => {
+        if (data.status === "accepted" && data.user) {
+          setFriends((prev) => {
+            if (prev.some((f) => f.id === data.user.id)) return prev;
+            return [...prev, data.user];
+          });
+          setInvites((prev) => prev.filter((i) => i.id !== data.fromUserId));
+        }
+      },
+    );
+
     return () => {
       newSocket.disconnect();
     };
@@ -123,17 +150,15 @@ export function Messanges() {
     if (!token) return;
 
     try {
-      const resFriends = await fetch("http://localhost:5000/api/friends", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (resFriends.ok) setFriends(await resFriends.json());
-
-      const resInvites = await fetch(
-        "http://localhost:5000/api/friends/invites",
-        {
+      const [resFriends, resInvites] = await Promise.all([
+        fetch("http://localhost:5000/api/friends", {
           headers: { Authorization: `Bearer ${token}` },
-        },
-      );
+        }),
+        fetch("http://localhost:5000/api/friends/invites", {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+      ]);
+      if (resFriends.ok) setFriends(await resFriends.json());
       if (resInvites.ok) setInvites(await resInvites.json());
     } catch (err) {
       console.error(err);
@@ -143,6 +168,20 @@ export function Messanges() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  useEffect(() => {
+    if (friends.length > 0 && targetUserId && !activeConversation) {
+      const friendToOpen = friends.find((f) => String(f.id) === targetUserId);
+      if (friendToOpen) {
+        handleSelectFriend(friendToOpen);
+        setFriends((prev) =>
+          prev.map((f) =>
+            f.id === friendToOpen.id ? { ...f, unreadCount: 0 } : f,
+          ),
+        );
+      }
+    }
+  }, [friends, targetUserId, activeConversation]);
 
   const handleSelectFriend = async (friend: Friend) => {
     const token = authEmitter.getToken();

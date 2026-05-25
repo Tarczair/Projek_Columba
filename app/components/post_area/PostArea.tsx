@@ -1,5 +1,4 @@
 import styles from "./PostArea.module.css";
-import pepe from "../../../public/img/pepe_placeholder.png";
 import SettingsIcon from "@mui/icons-material/Settings";
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import LogoutIcon from "@mui/icons-material/Logout";
@@ -35,9 +34,12 @@ export interface CommunityData {
   tags: string[];
   currentUserRole: UserRole | null;
   isBanned?: boolean;
+  friends: any[];
+  communities: any[];
 }
 
 export function PostArea() {
+  const pepe = "/img/pepe_placeholder.png";
   const { communityName } = useParams();
   const navigate = useNavigate();
 
@@ -60,7 +62,7 @@ export function PostArea() {
   const toggleCreatePost = () => setIsCreatingPost(!isCreatingPost);
 
   const [searchParams] = useSearchParams();
-  const highlightPostId = searchParams.get("postId");
+  const highlightPostId = searchParams.get("highlight");
 
   const sortedPosts = highlightPostId
     ? [...posts].sort((a, b) =>
@@ -397,6 +399,8 @@ export function PostArea() {
         createdAt={communityData.created_at}
         rules={communityData.rules || []}
         tags={communityData.tags || []}
+        communities={communityData.communities || []}
+        friends={communityData.friends || []}
       />
     </div>
   );
